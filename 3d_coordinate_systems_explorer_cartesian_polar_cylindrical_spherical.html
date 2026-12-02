@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Coordinate Systems Studio: Cartesian, Polar, Cylindrical & Spherical</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js & OrbitControls via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Range Sliders */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.2);
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            margin-top: -5px;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        input[type=range]:hover::-webkit-slider-thumb {
+            transform: scale(1.18);
+        }
+
+        /* Color-coded slider thumbs */
+        .slider-x::-webkit-slider-thumb { background: #f87171; box-shadow: 0 0 10px rgba(248, 113, 113, 0.65); }
+        .slider-y::-webkit-slider-thumb { background: #4ade80; box-shadow: 0 0 10px rgba(74, 222, 128, 0.65); }
+        .slider-z::-webkit-slider-thumb { background: #60a5fa; box-shadow: 0 0 10px rgba(96, 165, 250, 0.65); }
+        .slider-r::-webkit-slider-thumb { background: #38bdf8; box-shadow: 0 0 10px rgba(56, 189, 248, 0.65); }
+        .slider-theta::-webkit-slider-thumb { background: #fbbf24; box-shadow: 0 0 10px rgba(251, 191, 36, 0.65); }
+        .slider-rho::-webkit-slider-thumb { background: #c084fc; box-shadow: 0 0 10px rgba(192, 132, 252, 0.65); }
+        .slider-phi::-webkit-slider-thumb { background: #f472b6; box-shadow: 0 0 10px rgba(244, 114, 182, 0.65); }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 10px; }
+
+        /* Floating 3D Labels */
+        .scene-label {
+            position: absolute;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.16s ease;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+            user-select: none;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden select-none font-sans antialiased flex flex-col">
+
+    <!-- TOP NAVIGATION HEADER -->
+    <header class="h-14 shrink-0 bg-slate-900/95 border-b border-slate-800/90 px-3 sm:px-5 flex items-center justify-between gap-2 z-30">
+        <!-- Brand / Title -->
+        <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 via-indigo-500 to-purple-600 flex items-center justify-center shrink-0 shadow-lg shadow-sky-500/20">
+                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"/>
+                </svg>
+            </div>
+            <div class="truncate">
+                <h1 class="text-xs sm:text-sm font-bold text-white tracking-tight truncate">Coordinate Systems Studio</h1>
+                <p class="text-[10px] text-slate-400 hidden sm:block">Study Cartesian, Polar, Cylindrical & Spherical Separately</p>
+            </div>
+        </div>
+
+        <!-- 4 Dedicated System Tabs -->
+        <nav class="flex items-center bg-slate-950/90 border border-slate-800 rounded-xl p-1 gap-1 overflow-x-auto max-w-[62vw] sm:max-w-none">
+            <button data-system="cartesian" class="sys-tab px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-red-400"></span>
+                <span>1. Cartesian</span>
+                <span class="hidden md:inline font-mono text-[10px] opacity-75">(x,y,z)</span>
+            </button>
+            <button data-system="polar" class="sys-tab px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span>2. Polar</span>
+                <span class="hidden md:inline font-mono text-[10px] opacity-75">(r,θ)</span>
+            </button>
+            <button data-system="cylindrical" class="sys-tab px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                <span>3. Cylindrical</span>
+                <span class="hidden md:inline font-mono text-[10px] opacity-75">(r,θ,z)</span>
+            </button>
+            <button data-system="spherical" class="sys-tab px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+                <span>4. Spherical</span>
+                <span class="hidden md:inline font-mono text-[10px] opacity-75">(r,φ,θ)</span>
+            </button>
+        </nav>
+
+        <!-- Right Utility Actions -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-open-ref" class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/35 transition-colors flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                <span class="hidden sm:inline">Compare Reference Sheet</span>
+                <span class="sm:hidden">Sheet</span>
+            </button>
+            <button id="btn-reset-view" title="Reset Camera Angle" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/60 transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN WORKSPACE: LEFT/CENTER 3D VIEWPORT + RIGHT DEDICATED SIDEBAR -->
+    <div class="flex-1 flex flex-col md:flex-row min-h-0 relative">
+
+        <!-- 3D VIEWPORT CONTAINER -->
+        <main id="viewport-wrapper" class="relative flex-1 h-[54%] md:h-full bg-[#050811] overflow-hidden">
+            <div id="canvas-container" class="w-full h-full"></div>
+
+            <!-- Floating 3D HTML Labels Layer -->
+            <div id="labels-layer" class="absolute inset-0 pointer-events-none overflow-hidden">
+                <div id="label-P" class="scene-label font-mono text-[11px] leading-tight px-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-rose-400/70 text-rose-100 backdrop-blur-md shadow-xl">
+                    <div id="label-P-main" class="font-bold text-white">P(r, θ, z)</div>
+                    <div id="label-P-sub" class="text-[10px] text-sky-300 mt-0.5"></div>
+                </div>
+
+                <!-- Parameter Labels -->
+                <div id="label-x-seg" class="scene-label font-mono text-xs font-bold text-red-400">x</div>
+                <div id="label-y-seg" class="scene-label font-mono text-xs font-bold text-green-400">y</div>
+                <div id="label-z-seg" class="scene-label font-mono text-xs font-bold text-blue-400">z</div>
+                <div id="label-r" class="scene-label font-mono text-xs font-bold text-sky-400">r</div>
+                <div id="label-theta" class="scene-label font-mono text-xs font-bold text-amber-400">θ</div>
+                <div id="label-sph-r" class="scene-label font-mono text-xs font-bold text-purple-400">r</div>
+                <div id="label-sph-rcosphi" class="scene-label font-mono text-[11px] font-semibold text-sky-300">r cos φ</div>
+                <div id="label-sph-rsinphi" class="scene-label font-mono text-[11px] font-semibold text-blue-300">r sin φ</div>
+                <div id="label-phi" class="scene-label font-mono text-xs font-bold text-pink-400">φ</div>
+
+                <!-- Static Axis End Labels -->
+                <div id="label-x-axis" class="scene-label font-mono text-xs font-bold text-red-400/90">+X</div>
+                <div id="label-y-axis" class="scene-label font-mono text-xs font-bold text-green-400/90">+Y</div>
+                <div id="label-z-axis" class="scene-label font-mono text-xs font-bold text-blue-400/90">+Z</div>
+            </div>
+
+            <!-- Viewport Bottom-Left Live Point & Equation Callout Card -->
+            <div class="absolute bottom-3 left-3 pointer-events-none flex flex-col gap-2 max-w-[92%]">
+                <div id="viewport-point-card" class="bg-slate-950/88 backdrop-blur-md border border-slate-700/80 rounded-2xl px-3.5 py-2.5 text-xs font-mono shadow-2xl space-y-1">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]"></span>
+                        <span id="vp-card-symbolic" class="font-bold text-white">P(r, θ, z) = (2.83, 45.0°, 2.50)</span>
+                    </div>
+                    <div id="vp-card-formulas" class="text-[11px] text-slate-300 pl-4">
+                        x = r cos θ = 2.00,  y = r sin θ = 2.00,  z = 2.50
+                    </div>
+                </div>
+                <div class="bg-slate-900/80 backdrop-blur-md border border-slate-800/90 rounded-xl px-3 py-1 text-[10px] text-slate-400 flex items-center gap-2.5 self-start">
+                    <span id="viewport-mode-badge" class="font-mono font-semibold text-sky-400">3D CYLINDRICAL</span>
+                    <span class="text-slate-700">|</span>
+                    <span>Drag: Orbit • Scroll: Zoom • Right-Drag: Pan</span>
+                </div>
+            </div>
+
+            <!-- Viewport Top-Left Quick Sweep & Labels Toggle -->
+            <div class="absolute top-3 left-3 flex items-center gap-1.5">
+                <button id="btn-sweep-theta" class="bg-slate-900/85 hover:bg-slate-800 backdrop-blur-md border border-slate-800 rounded-xl px-2.5 py-1.5 text-[11px] font-medium text-slate-300 flex items-center gap-1.5 shadow-lg transition-colors">
+                    <span id="sweep-indicator" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                    <span>Animate Sweep</span>
+                </button>
+                <button id="btn-toggle-labels" class="bg-slate-900/85 hover:bg-slate-800 backdrop-blur-md border border-slate-800 rounded-xl px-2.5 py-1.5 text-[11px] font-medium text-emerald-300 flex items-center gap-1.5 shadow-lg transition-colors">
+                    <span>Labels: ON</span>
+                </button>
+            </div>
+        </main>
+
+        <!-- RIGHT SIDEBAR: TAILORED TO CURRENTLY SELECTED COORDINATE SYSTEM -->
+        <aside class="w-full md:w-[370px] lg:w-[400px] h-[46%] md:h-full shrink-0 bg-slate-900/95 border-t md:border-t-0 md:border-l border-slate-800/90 overflow-y-auto p-4 space-y-4 z-20">
+
+            <!-- 1. ACTIVE SYSTEM HEADER & DOMAIN -->
+            <div class="bg-slate-950/70 border border-slate-800/90 rounded-2xl p-3.5">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <span id="sys-badge" class="inline-block text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-400 border border-sky-500/30 mb-1">
+                            3D Axial System
+                        </span>
+                        <h2 id="sys-title" class="text-base font-bold text-white">Cylindrical Coordinates</h2>
+                    </div>
+                    <span id="sys-notation" class="font-mono text-sm font-bold text-sky-300 bg-slate-900 px-2.5 py-1 rounded-xl border border-slate-800">
+                        (r, θ, z)
+                    </span>
+                </div>
+                <p id="sys-desc" class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                    Extends 2D polar coordinates (r, θ) into 3D space by adding a vertical height z perpendicular to the XY-plane.
+                </p>
+                <div class="mt-2.5 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] font-mono">
+                    <span class="text-slate-500">Domain:</span>
+                    <span id="sys-domain" class="text-slate-300">r ∈ [0, 5], θ ∈ [0, 2π), z ∈ [-4, 4]</span>
+                </div>
+            </div>
+
+            <!-- 2. DEDICATED PARAMETER SLIDERS (ONLY FOR ACTIVE SYSTEM) -->
+            <div class="bg-slate-950/70 border border-slate-800/90 rounded-2xl p-3.5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Active Parameters</span>
+                    <button id="btn-preset-default" class="text-[11px] font-mono text-sky-400 hover:text-sky-300 underline underline-offset-2">
+                        Reset Point
+                    </button>
+                </div>
+
+                <!-- CARTESIAN SLIDERS -->
+                <div id="sliders-cartesian" class="space-y-3 hidden">
+                    <div>
+                        <div class="flex justify-between text-xs font-mono mb-1">
+                            <span class="text-red-400 font-semibold">x (X-Axis Distance)</span>
+                            <span id="readout-cart-x" class="text-white font-bold">2.00</span>
+                        </div>
+                        <input id="input-cart-x" type="range" min="-4" max="4" step="0.05" value="2.0" class="w-full slider-x">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs font-mono mb-1">
+                            <span class="text-green-400 font-semibold">y (Y-Axis Distance)</span>
+                            <span id="readout-cart-y" class="text-white font-bold">2.00</span>
+                        </div>
+                        <input id="input-cart-y" type="range" min="-4" max="4" step="0.05" value="2.0" class="w-full slider-y">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs font-mono mb-1">
+                            <span class="text-blue-400 font-semibold">z (Z-Axis Height)</span>
+                            <span id="readout-cart-z" class="text-white font-bold">2.50</span>
+                        </div>
+                        <input id="input-cart-z" type="range" min="-4" max="4" step="0.05" value="2.5" class="w-full slider-z">
+                    </div>
+                </div>
+
+                <!-- POLAR SLIDERS -->
+                <div id="sliders-polar" class="space-y-3 hidden">
+                    <div>
+                        <div class="flex justify-between text-xs font-mono mb-1">
+                            <span class="text-sky-400 font-semibold">r (Radial Distance)</span>
+                            <span id="readout-pol-r" class="text-white font-bold">2.83</span>
+                        </div>
+                        <input id="input-pol-r" type="range" min="0" max="5" step="0.05" value="2.83" class="w-full slider-r">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs font-mono mb-1">
+                            <span class="text-amber-400 font-semibold">θ (Polar Angle)</span>
+                            <span id="readout-pol-theta" class="text-white font-bold">45.0° (0.79 rad)</span>
+                        </div>
+                        <input id="input-pol-theta" type="range" min="0" max="360" step="0.5" value="45" class="w-full slider-theta">
+                    </div>
+                    <div class="text-[11px] font-mono text-amber-300/80 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5">
+                        2D Plane Mode: z is fixed to 0.00
+                    </div>
+                </div>
+
+                <!-- CYLINDRICAL SLIDERS -->
+                <div id="sliders-cylindrical" class="space-y-3">
+                    <div>
+                        <div class="flex justify-between text-xs font-mono mb-1">
+                            <span class="text-sky-400 font-semibold">r (Radial Distance)</span>
+                            <span id="readout-cyl-r" class="text-white font-bold">2.83</span>
+                        </div>
+                        <input id="input-cyl-r" type="range" min="0" max="5" step="0.05" value="2.83" class="w-full slider-r">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs font-mono mb-1">
+                            <span class="text-amber-400 font-semibold">θ (Azimuth Angle)</span>
+                            <span id="readout-cyl-theta" class="text-white font-bold">45.0° (0.79 rad)</span>
+                        </div>
+                        <input id="input-cyl-theta" type="range" min="0" max="360" step="0.5" value="45" class="w-full slider-theta">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs font-mono mb-1">
+                            <span class="text-blue-400 font-semibold">z (Axial Height)</span>
+                            <span id="readout-cyl-z" class="text-white font-bold">2.50</span>
+                        </div>
+                        <input id="input-cyl-z" type="range" min="-4" max="4" step="0.05" value="2.5" class="w-full slider-z">
+                    </div>
+                </div>
+
+                <!-- SPHERICAL SLIDERS (r, phi, theta) where phi is elevation from XY-plane -->
+                <div id="sliders-spherical" class="space-y-3 hidden">
+                    <div>
+                        <div class="flex justify-between text-xs font-mono mb-1">
+                            <span class="text-purple-400 font-semibold">r (3D Radial Distance)</span>
+                            <span id="readout-sph-r" class="text-white font-bold">3.67</span>
+                        </div>
+                        <input id="input-sph-r" type="range" min="0" max="6" step="0.05" value="3.67" class="w-full slider-rho">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs font-mono mb-1">
+                            <span class="text-pink-400 font-semibold">φ (Elevation from XY-Plane)</span>
+                            <span id="readout-sph-phi" class="text-white font-bold">33.0° (0.58 rad)</span>
+                        </div>
+                        <input id="input-sph-phi" type="range" min="-90" max="90" step="0.5" value="33.0" class="w-full slider-phi">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs font-mono mb-1">
+                            <span class="text-amber-400 font-semibold">θ (Azimuth from +X)</span>
+                            <span id="readout-sph-theta" class="text-white font-bold">35.8° (0.62 rad)</span>
+                        </div>
+                        <input id="input-sph-theta" type="range" min="0" max="360" step="0.5" value="35.8" class="w-full slider-theta">
+                    </div>
+                </div>
+
+                <!-- Quick Presets Row -->
+                <div id="presets-container" class="pt-2 border-t border-slate-800/80 grid grid-cols-3 gap-1.5 text-[11px] font-mono">
+                    <!-- Populated dynamically per system -->
+                </div>
+            </div>
+
+            <!-- 3. CONSTANT COORDINATE SURFACES & GUIDES (TAILORED TO ACTIVE SYSTEM) -->
+            <div class="bg-slate-950/70 border border-slate-800/90 rounded-2xl p-3.5 space-y-2.5">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-300 block">Constant Coordinate Surfaces</span>
+
+                <!-- Cartesian Toggles -->
+                <div id="toggles-cartesian" class="space-y-2 hidden text-xs">
+                    <label class="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
+                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-red-400/70"></span> Plane x = const (YZ-parallel)</span>
+                        <input id="tog-cart-px" type="checkbox" class="accent-red-400 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
+                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-green-400/70"></span> Plane y = const (XZ-parallel)</span>
+                        <input id="tog-cart-py" type="checkbox" class="accent-green-400 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
+                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-blue-400/70"></span> Plane z = const (XY-parallel)</span>
+                        <input id="tog-cart-pz" type="checkbox" class="accent-blue-400 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
+                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-slate-400/70"></span> Bounding Prism Box</span>
+                        <input id="tog-cart-box" type="checkbox" checked class="accent-slate-300 w-4 h-4 rounded">
+                    </label>
+                </div>
+
+                <!-- Polar Toggles -->
+                <div id="toggles-polar" class="space-y-2 hidden text-xs">
+                    <label class="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
+                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full border-2 border-sky-400"></span> Circle r = const</span>
+                        <input id="tog-pol-circle" type="checkbox" checked class="accent-sky-400 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
+                        <span class="flex items-center gap-2"><span class="w-2.5 h-0.5 bg-amber-400"></span> Ray θ = const</span>
+                        <input id="tog-pol-ray" type="checkbox" checked class="accent-amber-400 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
+                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-slate-400/50"></span> Cartesian (x, y) Projections</span>
+                        <input id="tog-pol-xy" type="checkbox" checked class="accent-slate-300 w-4 h-4 rounded">
+                    </label>
+                </div>
+
+                <!-- Cylindrical Toggles -->
+                <div id="toggles-cylindrical" class="space-y-2 text-xs">
+                    <label class="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
+                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-sky-400/70"></span> Reference Cylinder (r = const)</span>
+                        <input id="tog-cyl-surf" type="checkbox" checked class="accent-sky-400 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
+                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400/70"></span> Azimuth Half-Plane (θ = const)</span>
+                        <input id="tog-cyl-plane" type="checkbox" class="accent-amber-400 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
+                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-blue-400/70"></span> Horizontal Plane (z = const)</span>
+                        <input id="tog-cyl-zplane" type="checkbox" class="accent-blue-400 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
+                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-slate-400/50"></span> Cartesian (x, y) Projections</span>
+                        <input id="tog-cyl-xy" type="checkbox" checked class="accent-slate-300 w-4 h-4 rounded">
+                    </label>
+                </div>
+
+                <!-- Spherical Toggles -->
+                <div id="toggles-spherical" class="space-y-2 hidden text-xs">
+                    <label class="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
+                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-purple-400/70"></span> Reference Sphere (r = const)</span>
+                        <input id="tog-sph-sphere" type="checkbox" checked class="accent-purple-400 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
+                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-pink-400/70"></span> Elevation Cone (φ = const)</span>
+                        <input id="tog-sph-cone" type="checkbox" class="accent-pink-400 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
+                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400/70"></span> Azimuth Half-Plane (θ = const)</span>
+                        <input id="tog-sph-plane" type="checkbox" class="accent-amber-400 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
+                        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-sky-400/50"></span> Guides (r cos φ, r sin φ)</span>
+                        <input id="tog-sph-proj" type="checkbox" checked class="accent-sky-400 w-4 h-4 rounded">
+                    </label>
+                </div>
+            </div>
+
+            <!-- 4. LIVE FORMULAS & CROSS-SYSTEM CONVERSION CARD -->
+            <div class="bg-slate-950/70 border border-slate-800/90 rounded-2xl p-3.5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Formulas & Live Conversion</span>
+                    <span class="text-[10px] font-mono text-emerald-400">REAL-TIME</span>
+                </div>
+
+                <!-- Active System Definition Equations -->
+                <div id="active-formulas-box" class="bg-slate-900/95 border border-slate-800 rounded-xl p-2.5 font-mono text-[11px] space-y-1 text-slate-300">
+                    <!-- Populated dynamically -->
+                </div>
+
+                <!-- Live Equivalent Coordinates in All 4 Systems -->
+                <div class="space-y-1.5 font-mono text-[11px]">
+                    <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-800/80">
+                        <span class="text-red-400 font-semibold">Cartesian (x, y, z)</span>
+                        <span id="conv-cartesian" class="text-white">(2.00, 2.00, 2.50)</span>
+                    </div>
+                    <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-800/80">
+                        <span class="text-amber-400 font-semibold">Polar XY (r, θ)</span>
+                        <span id="conv-polar" class="text-white">(2.83, 45.0°)</span>
+                    </div>
+                    <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-800/80">
+                        <span class="text-sky-400 font-semibold">Cylindrical (r, θ, z)</span>
+                        <span id="conv-cylindrical" class="text-white">(2.83, 45.0°, 2.50)</span>
+                    </div>
+                    <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-800/80">
+                        <span class="text-purple-400 font-semibold">Spherical (r, φ, θ)</span>
+                        <span id="conv-spherical" class="text-white">(3.67, 33.0°, 35.8°)</span>
+                    </div>
+                </div>
+            </div>
+
+        </aside>
+    </div>
+
+    <!-- COMPARE REFERENCE SHEET MODAL -->
+    <div id="ref-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+        <div class="bg-slate-900 border border-slate-700/90 rounded-2xl max-w-5xl w-full max-h-[88vh] overflow-hidden shadow-2xl flex flex-col">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white">Coordinate Systems Reference Sheet</h2>
+                    <p class="text-xs text-slate-400">Side-by-side comparison of variables, domains, transformations, surfaces, and differential elements</p>
+                </div>
+                <button id="btn-close-ref" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-5 overflow-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="border-b border-slate-700 text-slate-300 bg-slate-950/70">
+                            <th class="p-3 font-bold">Feature</th>
+                            <th class="p-3 font-bold text-red-400">1. Cartesian (3D)</th>
+                            <th class="p-3 font-bold text-amber-400">2. Polar (2D Plane)</th>
+                            <th class="p-3 font-bold text-sky-400">3. Cylindrical (3D)</th>
+                            <th class="p-3 font-bold text-purple-400">4. Spherical (3D)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800/80 font-mono text-[11px]">
+                        <tr>
+                            <td class="p-3 font-sans font-semibold text-slate-300">Variables</td>
+                            <td class="p-3 text-white">(x, y, z)</td>
+                            <td class="p-3 text-white">(r, θ) <span class="text-slate-500">[z = 0]</span></td>
+                            <td class="p-3 text-white">(r, θ, z)</td>
+                            <td class="p-3 text-white">(r, φ, θ)</td>
+                        </tr>
+                        <tr>
+                            <td class="p-3 font-sans font-semibold text-slate-300">Domain</td>
+                            <td class="p-3 text-slate-300">x, y, z ∈ (-∞, ∞)</td>
+                            <td class="p-3 text-slate-300">r ≥ 0, θ ∈ [0, 2π)</td>
+                            <td class="p-3 text-slate-300">r ≥ 0, θ ∈ [0, 2π), z ∈ ℝ</td>
+                            <td class="p-3 text-slate-300">r ≥ 0, φ ∈ [-π/2, π/2], θ ∈ [0, 2π)</td>
+                        </tr>
+                        <tr>
+                            <td class="p-3 font-sans font-semibold text-slate-300">Equations to Cartesian</td>
+                            <td class="p-3 text-slate-400">x = x<br>y = y<br>z = z</td>
+                            <td class="p-3 text-amber-300">x = r cos θ<br>y = r sin θ</td>
+                            <td class="p-3 text-sky-300">x = r cos θ<br>y = r sin θ<br>z = z</td>
+                            <td class="p-3 text-purple-300">x = r cos φ cos θ<br>y = r cos φ sin θ<br>z = r sin φ</td>
+                        </tr>
+                        <tr>
+                            <td class="p-3 font-sans font-semibold text-slate-300">Inverse from Cartesian</td>
+                            <td class="p-3 text-slate-400">Identity</td>
+                            <td class="p-3 text-amber-300">r = √(x² + y²)<br>θ = atan2(y, x)</td>
+                            <td class="p-3 text-sky-300">r = √(x² + y²)<br>θ = atan2(y, x)<br>z = z</td>
+                            <td class="p-3 text-purple-300">r = √(x² + y² + z²)<br>φ = arcsin(z / r)<br>θ = atan2(y, x)</td>
+                        </tr>
+                        <tr>
+                            <td class="p-3 font-sans font-semibold text-slate-300">Constant Surfaces</td>
+                            <td class="p-3 font-sans text-slate-300">Three orthogonal planes (x=c, y=c, z=c)</td>
+                            <td class="p-3 font-sans text-slate-300">Concentric circles (r=c) & rays (θ=c)</td>
+                            <td class="p-3 font-sans text-slate-300">Cylinder (r=c), half-plane (θ=c), plane (z=c)</td>
+                            <td class="p-3 font-sans text-slate-300">Sphere (r=c), elevation cone (φ=c), half-plane (θ=c)</td>
+                        </tr>
+                        <tr>
+                            <td class="p-3 font-sans font-semibold text-slate-300">Differential dA / dV</td>
+                            <td class="p-3 text-emerald-400">dV = dx dy dz</td>
+                            <td class="p-3 text-emerald-400">dA = r dr dθ</td>
+                            <td class="p-3 text-emerald-400">dV = r dr dθ dz</td>
+                            <td class="p-3 text-emerald-400">dV = r² cos φ dr dφ dθ</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. APPLICATION STATE & COORDINATE CONVERSIONS
+        // =========================================================================
+        const appState = {
+            activeSystem: 'cylindrical', // 'cartesian' | 'polar' | 'cylindrical' | 'spherical'
+            // Independent parameter states for clean separate study
+            cart: { x: 2.50, y: 1.80, z: 2.00 },
+            pol:  { r: 3.08, theta: 35.8 },
+            cyl:  { r: 3.08, theta: 35.8, z: 2.00 },
+            // Spherical uses (r, phi, theta) where phi ∈ [-90°, +90°] is elevation from XY-plane:
+            // x = r cos(phi) cos(theta), y = r cos(phi) sin(theta), z = r sin(phi)
+            sph:  { r: 3.67, phi: 33.0, theta: 35.8 },
+
+            // Surface & Helper Toggles per system
+            toggles: {
+                cartPlaneX: false,
+                cartPlaneY: false,
+                cartPlaneZ: false,
+                cartBox: true,
+
+                polCircle: true,
+                polRay: true,
+                polXY: true,
+
+                cylSurf: true,
+                cylPlane: false,
+                cylZPlane: false,
+                cylXY: true,
+
+                sphSphere: true,
+                sphCone: false,
+                sphPlane: false,
+                sphProj: true
+            },
+
+            showLabels: true,
+            autoSweep: false
+        };
+
+        // Compute full coordinate tuple across all conventions for the active system
+        function getActivePointData() {
+            const sys = appState.activeSystem;
+            let x = 0, y = 0, z = 0;
+
+            if (sys === 'cartesian') {
+                x = appState.cart.x;
+                y = appState.cart.y;
+                z = appState.cart.z;
+            } else if (sys === 'polar') {
+                const rad = THREE.MathUtils.degToRad(appState.pol.theta);
+                x = appState.pol.r * Math.cos(rad);
+                y = appState.pol.r * Math.sin(rad);
+                z = 0;
+            } else if (sys === 'cylindrical') {
+                const rad = THREE.MathUtils.degToRad(appState.cyl.theta);
+                x = appState.cyl.r * Math.cos(rad);
+                y = appState.cyl.r * Math.sin(rad);
+                z = appState.cyl.z;
+            } else if (sys === 'spherical') {
+                const phiRad = THREE.MathUtils.degToRad(appState.sph.phi);
+                const thetaRad = THREE.MathUtils.degToRad(appState.sph.theta);
+                x = appState.sph.r * Math.cos(phiRad) * Math.cos(thetaRad);
+                y = appState.sph.r * Math.cos(phiRad) * Math.sin(thetaRad);
+                z = appState.sph.r * Math.sin(phiRad);
+            }
+
+            // Planar radial distance (Polar / Cylindrical r = sqrt(x^2 + y^2))
+            const rPlanar = Math.hypot(x, y);
+            let thetaRad = Math.atan2(y, x);
+            if (thetaRad < 0) thetaRad += Math.PI * 2;
+            const thetaDeg = THREE.MathUtils.radToDeg(thetaRad);
+
+            // 3D Spherical radial distance rSph = sqrt(x^2 + y^2 + z^2)
+            // Elevation angle phi from XY-plane: phi = arcsin(z / rSph) in [-pi/2, pi/2]
+            const rSph = Math.hypot(x, y, z);
+            const phiRad = rSph > 1e-6 ? Math.asin(THREE.MathUtils.clamp(z / rSph, -1, 1)) : 0;
+            const phiDeg = THREE.MathUtils.radToDeg(phiRad);
+
+            // Preserve exact slider angles when radius is 0
+            return {
+                x, y, z,
+                rPlanar: sys === 'polar' ? appState.pol.r : (sys === 'cylindrical' ? appState.cyl.r : rPlanar),
+                thetaRad: sys === 'polar' ? THREE.MathUtils.degToRad(appState.pol.theta)
+                        : sys === 'cylindrical' ? THREE.MathUtils.degToRad(appState.cyl.theta)
+                        : sys === 'spherical' ? THREE.MathUtils.degToRad(appState.sph.theta)
+                        : thetaRad,
+                thetaDeg: sys === 'polar' ? appState.pol.theta
+                        : sys === 'cylindrical' ? appState.cyl.theta
+                        : sys === 'spherical' ? appState.sph.theta
+                        : thetaDeg,
+                rSph: sys === 'spherical' ? appState.sph.r : rSph,
+                phiRad: sys === 'spherical' ? THREE.MathUtils.degToRad(appState.sph.phi) : phiRad,
+                phiDeg: sys === 'spherical' ? appState.sph.phi : phiDeg
+            };
+        }
+
+        // Right-Handed Z-Up Math Coordinates -> Three.js Y-Up Scene Coordinates
+        // Math +X -> Three +X
+        // Math +Y -> Three -Z
+        // Math +Z -> Three +Y
+        function mathToThree(mx, my, mz) {
+            return new THREE.Vector3(mx, mz, -my);
+        }
+
+        // =========================================================================
+        // 2. THREE.JS INITIALIZATION & SCENE GRAPH
+        // =========================================================================
+        let scene, camera, renderer, controls;
+        let staticGridGroup, dynamicGroup;
+        let pointP, pointPGlow;
+        let pulsePhase = 0;
+        let camTween = null;
+
+        function initThree() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x050811);
+            scene.fog = new THREE.FogExp2(0x050811, 0.016);
+
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+            camera.position.set(7.5, 6.2, 8.2);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.065;
+            controls.minDistance = 2.5;
+            controls.maxDistance = 30;
+            controls.target.set(0, 0.6, 0);
+
+            // Lighting
+            scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+            const dirLight1 = new THREE.DirectionalLight(0xe0f2fe, 0.85);
+            dirLight1.position.set(8, 14, 10);
+            scene.add(dirLight1);
+
+            const dirLight2 = new THREE.DirectionalLight(0xc084fc, 0.35);
+            dirLight2.position.set(-10, -6, -8);
+            scene.add(dirLight2);
+
+            staticGridGroup = new THREE.Group();
+            dynamicGroup = new THREE.Group();
+            scene.add(staticGridGroup);
+            scene.add(dynamicGroup);
+
+            buildAxes();
+            createPointMarker();
+            rebuildStaticGrid();
+            rebuildDynamicGeometry();
+            updateUI();
+
+            window.addEventListener('resize', onWindowResize);
+            animate();
+        }
+
+        function buildAxes() {
+            const axisLen = 5.4;
+            const createAxisArrow = (dir, color) => {
+                const group = new THREE.Group();
+                const geom = new THREE.CylinderGeometry(0.018, 0.018, axisLen * 2, 12);
+                const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 });
+                const shaft = new THREE.Mesh(geom, mat);
+
+                const cone = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.08, 0.24, 16),
+                    new THREE.MeshBasicMaterial({ color })
+                );
+                cone.position.y = axisLen;
+
+                group.add(shaft, cone);
+                if (dir === 'x') group.rotation.z = -Math.PI / 2;
+                if (dir === 'y') group.rotation.x = -Math.PI / 2; // Math +Y -> Three -Z
+                return group;
+            };
+
+            scene.add(createAxisArrow('x', 0xf87171)); // +X Red
+            scene.add(createAxisArrow('y', 0x4ade80)); // +Y Green
+            scene.add(createAxisArrow('z', 0x60a5fa)); // +Z Blue
+        }
+
+        function createPointMarker() {
+            pointP = new THREE.Mesh(
+                new THREE.SphereGeometry(0.145, 28, 28),
+                new THREE.MeshStandardMaterial({
+                    color: 0xf43f5e,
+                    emissive: 0xe11d48,
+                    emissiveIntensity: 0.65,
+                    roughness: 0.2
+                })
+            );
+            scene.add(pointP);
+
+            pointPGlow = new THREE.Mesh(
+                new THREE.SphereGeometry(0.3, 24, 24),
+                new THREE.MeshBasicMaterial({
+                    color: 0xf43f5e,
+                    transparent: true,
+                    opacity: 0.28,
+                    depthWrite: false
+                })
+            );
+            pointP.add(pointPGlow);
+        }
+
+        // Rebuilds base floor grid tailored to Cartesian vs Polar/Cylindrical/Spherical
+        function rebuildStaticGrid() {
+            while (staticGridGroup.children.length > 0) {
+                staticGridGroup.remove(staticGridGroup.children[0]);
+            }
+
+            if (appState.activeSystem === 'cartesian') {
+                const grid = new THREE.GridHelper(10, 10, 0x334155, 0x1e293b);
+                staticGridGroup.add(grid);
+            } else {
+                // Polar concentric rings & radial spokes on XY-plane
+                const ringMat = new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.85 });
+                for (let r = 1; r <= 5; r++) {
+                    const pts = [];
+                    for (let i = 0; i <= 96; i++) {
+                        const a = (i / 96) * Math.PI * 2;
+                        pts.push(mathToThree(r * Math.cos(a), r * Math.sin(a), 0));
+                    }
+                    staticGridGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ringMat));
+                }
+                const spokeMat = new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.55 });
+                for (let deg = 0; deg < 360; deg += 30) {
+                    const rad = THREE.MathUtils.degToRad(deg);
+                    const pts = [
+                        mathToThree(0, 0, 0),
+                        mathToThree(5 * Math.cos(rad), 5 * Math.sin(rad), 0)
+                    ];
+                    staticGridGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), spokeMat));
+                }
+            }
+        }
+
+        // =========================================================================
+        // 3. GEOMETRY HELPERS & DYNAMIC RECONSTRUCTION
+        // =========================================================================
+        function makeCylinderBar(p1, p2, color, radius = 0.024) {
+            const dist = p1.distanceTo(p2);
+            if (dist < 1e-4) return new THREE.Group();
+            const geom = new THREE.CylinderGeometry(radius, radius, dist, 12);
+            const mat = new THREE.MeshBasicMaterial({ color });
+            const mesh = new THREE.Mesh(geom, mat);
+            mesh.position.copy(p1).add(p2).multiplyScalar(0.5);
+            mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p2.clone().sub(p1).normalize());
+            return mesh;
+        }
+
+        function makeDashedLine(p1, p2, color, opacity = 0.55) {
+            const geom = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+            const mat = new THREE.LineDashedMaterial({
+                color,
+                dashSize: 0.14,
+                gapSize: 0.1,
+                transparent: true,
+                opacity
+            });
+            const line = new THREE.Line(geom, mat);
+            line.computeLineDistances();
+            return line;
+        }
+
+        function makeAngleArc(radius, startAngle, endAngle, color, plane = 'xy', azimAngle = 0) {
+            const pts = [];
+            const steps = 48;
+            for (let i = 0; i <= steps; i++) {
+                const a = startAngle + (i / steps) * (endAngle - startAngle);
+                if (plane === 'xy') {
+                    pts.push(mathToThree(radius * Math.cos(a), radius * Math.sin(a), 0));
+                } else if (plane === 'elevation') {
+                    // Angle a measured from XY-plane up/down towards Z-axis in plane of azimAngle
+                    const horiz = radius * Math.cos(a);
+                    pts.push(mathToThree(horiz * Math.cos(azimAngle), horiz * Math.sin(azimAngle), radius * Math.sin(a)));
+                }
+            }
+            const geom = new THREE.BufferGeometry().setFromPoints(pts);
+            return new THREE.Line(geom, new THREE.LineBasicMaterial({ color }));
+        }
+
+        function makeAngleSector(radius, startAngle, endAngle, color, opacity = 0.22) {
+            const shape = new THREE.Shape();
+            shape.moveTo(0, 0);
+            const segs = 40;
+            for (let i = 0; i <= segs; i++) {
+                const a = startAngle + (i / segs) * (endAngle - startAngle);
+                shape.lineTo(radius * Math.cos(a), radius * Math.sin(a));
+            }
+            shape.lineTo(0, 0);
+            const mesh = new THREE.Mesh(
+                new THREE.ShapeGeometry(shape),
+                new THREE.MeshBasicMaterial({
+                    color,
+                    transparent: true,
+                    opacity,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                })
+            );
+            mesh.rotation.x = -Math.PI / 2;
+            mesh.position.y = 0.012;
+            return mesh;
+        }
+
+        function rebuildDynamicGeometry() {
+            while (dynamicGroup.children.length > 0) {
+                dynamicGroup.remove(dynamicGroup.children[0]);
+            }
+
+            const data = getActivePointData();
+            const sys = appState.activeSystem;
+            const { x, y, z, rPlanar, thetaRad, rSph, phiRad } = data;
+
+            const posO  = mathToThree(0, 0, 0);
+            const posX  = mathToThree(x, 0, 0);
+            const posY  = mathToThree(0, y, 0);
+            const posZ  = mathToThree(0, 0, z);
+            const posXY = mathToThree(x, y, 0);
+            const posP  = mathToThree(x, y, z);
+
+            pointP.position.copy(posP);
+
+            // -----------------------------------------------------------------
+            // SYSTEM 1: CARTESIAN (x, y, z)
+            // -----------------------------------------------------------------
+            if (sys === 'cartesian') {
+                if (Math.abs(x) > 0.02) dynamicGroup.add(makeCylinderBar(posO, posX, 0xf87171, 0.032));
+                if (Math.abs(y) > 0.02) dynamicGroup.add(makeCylinderBar(posX, posXY, 0x4ade80, 0.032));
+                if (Math.abs(z) > 0.02) dynamicGroup.add(makeCylinderBar(posXY, posP, 0x60a5fa, 0.032));
+
+                if (appState.toggles.cartBox) {
+                    const pXZ = mathToThree(x, 0, z);
+                    const pYZ = mathToThree(0, y, z);
+                    dynamicGroup.add(makeDashedLine(posY, posXY, 0x94a3b8, 0.45));
+                    dynamicGroup.add(makeDashedLine(posX, pXZ, 0x94a3b8, 0.45));
+                    dynamicGroup.add(makeDashedLine(posY, pYZ, 0x94a3b8, 0.45));
+                    dynamicGroup.add(makeDashedLine(posZ, pXZ, 0x94a3b8, 0.45));
+                    dynamicGroup.add(makeDashedLine(posZ, pYZ, 0x94a3b8, 0.45));
+                    dynamicGroup.add(makeDashedLine(pXZ, posP, 0x94a3b8, 0.45));
+                    dynamicGroup.add(makeDashedLine(pYZ, posP, 0x94a3b8, 0.45));
+                }
+
+                if (appState.toggles.cartPlaneX) {
+                    const m = new THREE.Mesh(
+                        new THREE.PlaneGeometry(8, 8),
+                        new THREE.MeshBasicMaterial({ color: 0xf87171, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
+                    );
+                    m.rotation.y = Math.PI / 2;
+                    m.position.copy(posX);
+                    dynamicGroup.add(m);
+                }
+                if (appState.toggles.cartPlaneY) {
+                    const m = new THREE.Mesh(
+                        new THREE.PlaneGeometry(8, 8),
+                        new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
+                    );
+                    m.position.copy(posY);
+                    dynamicGroup.add(m);
+                }
+                if (appState.toggles.cartPlaneZ) {
+                    const m = new THREE.Mesh(
+                        new THREE.PlaneGeometry(8, 8),
+                        new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
+                    );
+                    m.rotation.x = -Math.PI / 2;
+                    m.position.copy(posZ);
+                    dynamicGroup.add(m);
+                }
+            }
+
+            // -----------------------------------------------------------------
+            // SYSTEM 2: POLAR (r, theta) on 2D XY-plane
+            // -----------------------------------------------------------------
+            else if (sys === 'polar') {
+                if (rPlanar > 0.02) {
+                    dynamicGroup.add(makeCylinderBar(posO, posP, 0x38bdf8, 0.036));
+                }
+
+                if (thetaRad > 0.01 && rPlanar > 0.15) {
+                    const arcR = Math.min(1.25, rPlanar * 0.55);
+                    dynamicGroup.add(makeAngleArc(arcR, 0, thetaRad, 0xfbbf24, 'xy'));
+                    dynamicGroup.add(makeAngleSector(arcR, 0, thetaRad, 0xfbbf24, 0.25));
+                }
+
+                if (appState.toggles.polCircle && rPlanar > 0.05) {
+                    const circleLine = makeAngleArc(rPlanar, 0, Math.PI * 2, 0x38bdf8, 'xy');
+                    circleLine.position.y = 0.015;
+                    dynamicGroup.add(circleLine);
+                }
+
+                if (appState.toggles.polRay) {
+                    const rayEnd = mathToThree(5.2 * Math.cos(thetaRad), 5.2 * Math.sin(thetaRad), 0);
+                    dynamicGroup.add(makeDashedLine(posO, rayEnd, 0xfbbf24, 0.55));
+                }
+
+                if (appState.toggles.polXY && rPlanar > 0.05) {
+                    dynamicGroup.add(makeDashedLine(posX, posP, 0xf87171, 0.6));
+                    dynamicGroup.add(makeDashedLine(posY, posP, 0x4ade80, 0.6));
+                }
+            }
+
+            // -----------------------------------------------------------------
+            // SYSTEM 3: CYLINDRICAL (r, theta, z)
+            // -----------------------------------------------------------------
+            else if (sys === 'cylindrical') {
+                if (rPlanar > 0.02) {
+                    dynamicGroup.add(makeCylinderBar(posO, posXY, 0x38bdf8, 0.032));
+                }
+                if (Math.abs(z) > 0.02) {
+                    dynamicGroup.add(makeCylinderBar(posXY, posP, 0x60a5fa, 0.032));
+                }
+
+                if (thetaRad > 0.01 && rPlanar > 0.15) {
+                    const arcR = Math.min(1.15, rPlanar * 0.55);
+                    dynamicGroup.add(makeAngleArc(arcR, 0, thetaRad, 0xfbbf24, 'xy'));
+                    dynamicGroup.add(makeAngleSector(arcR, 0, thetaRad, 0xfbbf24, 0.22));
+                }
+
+                if (appState.toggles.cylSurf && rPlanar > 0.05) {
+                    const cylHeight = Math.max(Math.abs(z) + 1.4, 4.4);
+                    const cylCenterY = z * 0.35;
+                    const cylMesh = new THREE.Mesh(
+                        new THREE.CylinderGeometry(rPlanar, rPlanar, cylHeight, 64, 1, true),
+                        new THREE.MeshPhongMaterial({
+                            color: 0x0ea5e9,
+                            emissive: 0x0369a1,
+                            emissiveIntensity: 0.25,
+                            transparent: true,
+                            opacity: 0.18,
+                            side: THREE.DoubleSide,
+                            depthWrite: false,
+                            shininess: 80
+                        })
+                    );
+                    cylMesh.position.y = cylCenterY;
+                    dynamicGroup.add(cylMesh);
+
+                    // Crisp top, bottom, and point-level circular rims on the cylinder
+                    const topRim = makeAngleArc(rPlanar, 0, Math.PI * 2, 0x38bdf8, 'xy');
+                    topRim.position.y = cylCenterY + cylHeight * 0.5;
+                    dynamicGroup.add(topRim);
+
+                    const botRim = makeAngleArc(rPlanar, 0, Math.PI * 2, 0x38bdf8, 'xy');
+                    botRim.position.y = cylCenterY - cylHeight * 0.5;
+                    dynamicGroup.add(botRim);
+
+                    const pointRing = makeAngleArc(rPlanar, 0, Math.PI * 2, 0x7dd3fc, 'xy');
+                    pointRing.position.y = z;
+                    dynamicGroup.add(pointRing);
+
+                    const baseRing = makeAngleArc(rPlanar, 0, Math.PI * 2, 0x0284c7, 'xy');
+                    dynamicGroup.add(baseRing);
+                }
+
+                if (appState.toggles.cylPlane) {
+                    const planeMesh = new THREE.Mesh(
+                        new THREE.PlaneGeometry(5.2, 8.2),
+                        new THREE.MeshBasicMaterial({
+                            color: 0xfbbf24,
+                            transparent: true,
+                            opacity: 0.16,
+                            side: THREE.DoubleSide,
+                            depthWrite: false
+                        })
+                    );
+                    planeMesh.position.copy(mathToThree(2.6 * Math.cos(thetaRad), 2.6 * Math.sin(thetaRad), 0));
+                    planeMesh.rotation.y = thetaRad;
+                    dynamicGroup.add(planeMesh);
+                }
+
+                if (appState.toggles.cylZPlane) {
+                    const zPlane = new THREE.Mesh(
+                        new THREE.CircleGeometry(5.0, 64),
+                        new THREE.MeshBasicMaterial({
+                            color: 0x60a5fa,
+                            transparent: true,
+                            opacity: 0.16,
+                            side: THREE.DoubleSide,
+                            depthWrite: false
+                        })
+                    );
+                    zPlane.rotation.x = -Math.PI / 2;
+                    zPlane.position.y = z;
+                    dynamicGroup.add(zPlane);
+                }
+
+                if (appState.toggles.cylXY && rPlanar > 0.05) {
+                    dynamicGroup.add(makeDashedLine(posX, posXY, 0xf87171, 0.52));
+                    dynamicGroup.add(makeDashedLine(posY, posXY, 0x4ade80, 0.52));
+                }
+            }
+
+            // -----------------------------------------------------------------
+            // SYSTEM 4: SPHERICAL (r, phi, theta)
+            // x = r cos(phi) cos(theta), y = r cos(phi) sin(theta), z = r sin(phi)
+            // -----------------------------------------------------------------
+            else if (sys === 'spherical') {
+                const horizR = rSph * Math.cos(phiRad);
+
+                if (rSph > 0.02) {
+                    dynamicGroup.add(makeCylinderBar(posO, posP, 0xc084fc, 0.034));
+                }
+
+                if (appState.toggles.sphProj && rSph > 0.05) {
+                    if (horizR > 0.02) {
+                        dynamicGroup.add(makeCylinderBar(posO, posXY, 0x38bdf8, 0.025));
+                        dynamicGroup.add(makeDashedLine(posZ, posP, 0x38bdf8, 0.5));
+                    }
+                    if (Math.abs(z) > 0.02) {
+                        dynamicGroup.add(makeCylinderBar(posXY, posP, 0x60a5fa, 0.025));
+                    }
+                }
+
+                if (thetaRad > 0.01 && horizR > 0.15) {
+                    const arcR = Math.min(1.15, horizR * 0.55);
+                    dynamicGroup.add(makeAngleArc(arcR, 0, thetaRad, 0xfbbf24, 'xy'));
+                    dynamicGroup.add(makeAngleSector(arcR, 0, thetaRad, 0xfbbf24, 0.2));
+                }
+
+                if (Math.abs(phiRad) > 0.01 && rSph > 0.2) {
+                    const phiArcR = Math.min(1.3, rSph * 0.48);
+                    dynamicGroup.add(makeAngleArc(phiArcR, 0, phiRad, 0xf472b6, 'elevation', thetaRad));
+
+                    // Shaded vertical elevation sector for φ
+                    const sectorPts = [new THREE.Vector3(0, 0, 0)];
+                    const segs = 28;
+                    for (let i = 0; i <= segs; i++) {
+                        const a = (i / segs) * phiRad;
+                        const h = phiArcR * Math.cos(a);
+                        sectorPts.push(mathToThree(h * Math.cos(thetaRad), h * Math.sin(thetaRad), phiArcR * Math.sin(a)));
+                    }
+                    const sectorGeom = new THREE.BufferGeometry();
+                    const verts = [];
+                    for (let i = 1; i < sectorPts.length - 1; i++) {
+                        verts.push(
+                            sectorPts[0].x, sectorPts[0].y, sectorPts[0].z,
+                            sectorPts[i].x, sectorPts[i].y, sectorPts[i].z,
+                            sectorPts[i + 1].x, sectorPts[i + 1].y, sectorPts[i + 1].z
+                        );
+                    }
+                    sectorGeom.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+                    dynamicGroup.add(new THREE.Mesh(
+                        sectorGeom,
+                        new THREE.MeshBasicMaterial({
+                            color: 0xf472b6,
+                            transparent: true,
+                            opacity: 0.22,
+                            side: THREE.DoubleSide,
+                            depthWrite: false
+                        })
+                    ));
+                }
+
+                if (appState.toggles.sphSphere && rSph > 0.08) {
+                    // Smooth shaded translucent sphere shell
+                    const sphereMesh = new THREE.Mesh(
+                        new THREE.SphereGeometry(rSph, 56, 40),
+                        new THREE.MeshPhongMaterial({
+                            color: 0xa855f7,
+                            emissive: 0x581c87,
+                            emissiveIntensity: 0.24,
+                            transparent: true,
+                            opacity: 0.14,
+                            side: THREE.DoubleSide,
+                            depthWrite: false,
+                            shininess: 90
+                        })
+                    );
+                    dynamicGroup.add(sphereMesh);
+
+                    // Equator great-circle ring on XY-plane
+                    const equatorRing = makeAngleArc(rSph, 0, Math.PI * 2, 0xc084fc, 'xy');
+                    dynamicGroup.add(equatorRing);
+
+                    // Latitude ring passing directly through point P at elevation phi
+                    if (horizR > 0.05) {
+                        const latRing = makeAngleArc(horizR, 0, Math.PI * 2, 0xf472b6, 'xy');
+                        latRing.position.y = z;
+                        dynamicGroup.add(latRing);
+                    }
+
+                    // Meridian great-circle ring passing through point P at azimuth theta
+                    const meridianPts = [];
+                    for (let i = 0; i <= 72; i++) {
+                        const a = (i / 72) * Math.PI * 2;
+                        const h = rSph * Math.cos(a);
+                        meridianPts.push(mathToThree(h * Math.cos(thetaRad), h * Math.sin(thetaRad), rSph * Math.sin(a)));
+                    }
+                    dynamicGroup.add(new THREE.Line(
+                        new THREE.BufferGeometry().setFromPoints(meridianPts),
+                        new THREE.LineBasicMaterial({ color: 0xd8b4fe, transparent: true, opacity: 0.55 })
+                    ));
+                }
+
+                if (appState.toggles.sphCone && Math.abs(phiRad) > 0.03 && rSph > 0.1) {
+                    const coneH = Math.abs(z);
+                    const coneR = horizR;
+                    if (coneR > 0.03 && coneH > 0.03) {
+                        const coneGeom = new THREE.ConeGeometry(coneR, coneH, 56, 1, true);
+                        const coneMesh = new THREE.Mesh(
+                            coneGeom,
+                            new THREE.MeshPhongMaterial({
+                                color: 0xf472b6,
+                                emissive: 0x9d174d,
+                                emissiveIntensity: 0.22,
+                                transparent: true,
+                                opacity: 0.18,
+                                side: THREE.DoubleSide,
+                                depthWrite: false
+                            })
+                        );
+                        coneMesh.position.y = z * 0.5;
+                        if (z > 0) coneMesh.rotation.x = Math.PI;
+                        dynamicGroup.add(coneMesh);
+                    }
+                }
+
+                if (appState.toggles.sphPlane) {
+                    const planeMesh = new THREE.Mesh(
+                        new THREE.PlaneGeometry(5.6, 9.0),
+                        new THREE.MeshBasicMaterial({
+                            color: 0xfbbf24,
+                            transparent: true,
+                            opacity: 0.16,
+                            side: THREE.DoubleSide,
+                            depthWrite: false
+                        })
+                    );
+                    planeMesh.position.copy(mathToThree(2.8 * Math.cos(thetaRad), 2.8 * Math.sin(thetaRad), 0));
+                    planeMesh.rotation.y = thetaRad;
+                    dynamicGroup.add(planeMesh);
+                }
+            }
+        }
+
+        // =========================================================================
+        // 4. FLOATING 3D SCREEN LABELS
+        // =========================================================================
+        function projectToScreen(vec3, elId, offsetX = 0, offsetY = 0, visible = true) {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            if (!visible || !appState.showLabels) {
+                el.style.opacity = '0';
+                return;
+            }
+            const container = document.getElementById('canvas-container');
+            const v = vec3.clone().project(camera);
+            if (v.z > 1) {
+                el.style.opacity = '0';
+                return;
+            }
+            const sx = (v.x * 0.5 + 0.5) * container.clientWidth + offsetX;
+            const sy = (-v.y * 0.5 + 0.5) * container.clientHeight + offsetY;
+            el.style.left = `${sx}px`;
+            el.style.top = `${sy}px`;
+            el.style.opacity = '1';
+        }
+
+        function updateFloatingLabels() {
+            const data = getActivePointData();
+            const sys = appState.activeSystem;
+            const { x, y, z, rPlanar, thetaRad, thetaDeg, rSph, phiRad, phiDeg } = data;
+            const horizR = rSph * Math.cos(phiRad);
+
+            projectToScreen(mathToThree(x, y, z), 'label-P', 0, -32, true);
+
+            // Cartesian labels
+            projectToScreen(mathToThree(x * 0.5, 0, 0), 'label-x-seg', 0, 14, sys === 'cartesian' && Math.abs(x) > 0.4);
+            projectToScreen(mathToThree(x, y * 0.5, 0), 'label-y-seg', 14, 0, sys === 'cartesian' && Math.abs(y) > 0.4);
+            projectToScreen(mathToThree(x, y, z * 0.5), 'label-z-seg', 14, 0, sys === 'cartesian' && Math.abs(z) > 0.4);
+
+            // Polar & Cylindrical labels
+            const showR = (sys === 'polar' || sys === 'cylindrical') && rPlanar > 0.5;
+            projectToScreen(
+                mathToThree(rPlanar * 0.55 * Math.cos(thetaRad), rPlanar * 0.55 * Math.sin(thetaRad), 0),
+                'label-r', 0, 14, showR
+            );
+
+            const showTheta = (sys === 'polar' || sys === 'cylindrical' || sys === 'spherical') && thetaDeg > 8 && (sys === 'spherical' ? horizR > 0.4 : rPlanar > 0.4);
+            const thetaLabelR = Math.min(1.45, (sys === 'spherical' ? horizR : rPlanar) * 0.72);
+            projectToScreen(
+                mathToThree(thetaLabelR * Math.cos(thetaRad * 0.5), thetaLabelR * Math.sin(thetaRad * 0.5), 0),
+                'label-theta', 0, 0, showTheta
+            );
+
+            if (sys === 'cylindrical') {
+                projectToScreen(mathToThree(x, y, z * 0.5), 'label-z-seg', 16, 0, Math.abs(z) > 0.45);
+            }
+
+            // Spherical labels: r, r cos(phi), r sin(phi), phi
+            projectToScreen(mathToThree(x * 0.52, y * 0.52, z * 0.52), 'label-sph-r', -14, -8, sys === 'spherical' && rSph > 0.6);
+            projectToScreen(
+                mathToThree(horizR * 0.55 * Math.cos(thetaRad), horizR * 0.55 * Math.sin(thetaRad), 0),
+                'label-sph-rcosphi', 0, 15, sys === 'spherical' && appState.toggles.sphProj && horizR > 0.8
+            );
+            projectToScreen(
+                mathToThree(x, y, z * 0.5),
+                'label-sph-rsinphi', 28, 0, sys === 'spherical' && appState.toggles.sphProj && Math.abs(z) > 0.55
+            );
+
+            const phiMid = phiRad * 0.5;
+            const phiLabelR = Math.min(1.65, rSph * 0.58);
+            projectToScreen(
+                mathToThree(phiLabelR * Math.cos(phiMid) * Math.cos(thetaRad), phiLabelR * Math.cos(phiMid) * Math.sin(thetaRad), phiLabelR * Math.sin(phiMid)),
+                'label-phi', 12, 0, sys === 'spherical' && Math.abs(phiDeg) > 7 && rSph > 0.6
+            );
+
+            // Static Axis End Labels
+            projectToScreen(mathToThree(5.75, 0, 0), 'label-x-axis', 0, 0, true);
+            projectToScreen(mathToThree(0, 5.75, 0), 'label-y-axis', 0, 0, true);
+            projectToScreen(mathToThree(0, 0, 5.75), 'label-z-axis', 0, 0, true);
+        }
+
+        // =========================================================================
+        // 5. UI SYNCHRONIZATION & SYSTEM SWITCHING
+        // =========================================================================
+        const SYSTEM_META = {
+            cartesian: {
+                badge: '3D Orthogonal Grid',
+                badgeClass: 'bg-red-500/15 text-red-400 border-red-500/30',
+                title: 'Cartesian Coordinates',
+                notation: '(x, y, z)',
+                notationClass: 'text-red-300',
+                viewportLabel: '3D CARTESIAN (x, y, z)',
+                desc: 'Locates a point P(x, y, z) using signed perpendicular distances along three mutually orthogonal axes X, Y, and Z.',
+                domain: 'x ∈ [-4, 4], y ∈ [-4, 4], z ∈ [-4, 4]',
+                formulas: [
+                    '<span class="text-red-400">x</span> = signed distance along X-axis',
+                    '<span class="text-green-400">y</span> = signed distance along Y-axis',
+                    '<span class="text-blue-400">z</span> = signed height along Z-axis'
+                ],
+                presets: [
+                    { label: '(2.5, 1.8, 2)', vals: { x: 2.5, y: 1.8, z: 2.0 } },
+                    { label: '(-2, 3, 1.5)', vals: { x: -2.0, y: 3.0, z: 1.5 } },
+                    { label: '(1.5, -2.5, -2)', vals: { x: 1.5, y: -2.5, z: -2.0 } }
+                ]
+            },
+            polar: {
+                badge: '2D Planar System (z = 0)',
+                badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+                title: 'Polar Coordinates',
+                notation: '(r, θ)',
+                notationClass: 'text-amber-300',
+                viewportLabel: '2D POLAR PLANE (r, θ)',
+                desc: 'Locates a point P(r, θ) on the 2D XY-plane by radial distance r from the origin and counterclockwise angle θ from +X.',
+                domain: 'r ∈ [0, 5], θ ∈ [0°, 360°), z = 0',
+                formulas: [
+                    '<span class="text-red-400">x</span> = r cos θ',
+                    '<span class="text-green-400">y</span> = r sin θ',
+                    '<span class="text-sky-400">r</span> = √(x² + y²),  <span class="text-amber-400">θ</span> = atan2(y, x)'
+                ],
+                presets: [
+                    { label: '(3, 30°)', vals: { r: 3.0, theta: 30 } },
+                    { label: '(4, 135°)', vals: { r: 4.0, theta: 135 } },
+                    { label: '(3.5, 240°)', vals: { r: 3.5, theta: 240 } }
+                ]
+            },
+            cylindrical: {
+                badge: '3D Axial System',
+                badgeClass: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
+                title: 'Cylindrical Coordinates',
+                notation: '(r, θ, z)',
+                notationClass: 'text-sky-300',
+                viewportLabel: '3D CYLINDRICAL (r, θ, z)',
+                desc: 'Extends 2D polar coordinates (r, θ) into 3D space by adding a vertical height z perpendicular to the XY-plane.',
+                domain: 'r ∈ [0, 5], θ ∈ [0°, 360°), z ∈ [-4, 4]',
+                formulas: [
+                    '<span class="text-red-400">x</span> = r cos θ',
+                    '<span class="text-green-400">y</span> = r sin θ',
+                    '<span class="text-blue-400">z</span> = z'
+                ],
+                presets: [
+                    { label: '(3.08, 35.8°, 2)', vals: { r: 3.08, theta: 35.8, z: 2.0 } },
+                    { label: '(2.5, 120°, 3)', vals: { r: 2.5, theta: 120, z: 3.0 } },
+                    { label: '(4, 225°, -1.5)', vals: { r: 4.0, theta: 225, z: -1.5 } }
+                ]
+            },
+            spherical: {
+                badge: '3D Radial-Elevation System',
+                badgeClass: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
+                title: 'Spherical Coordinates',
+                notation: '(r, φ, θ)',
+                notationClass: 'text-purple-300',
+                viewportLabel: '3D SPHERICAL (r, φ, θ)',
+                desc: 'Locates P(r, φ, θ) using 3D radial distance r from origin, elevation angle φ from XY-plane, and azimuth angle θ from +X.',
+                domain: 'r ∈ [0, 6], φ ∈ [-90°, 90°], θ ∈ [0°, 360°)',
+                formulas: [
+                    '<span class="text-red-400">x</span> = r cos φ cos θ',
+                    '<span class="text-green-400">y</span> = r cos φ sin θ',
+                    '<span class="text-blue-400">z</span> = r sin φ'
+                ],
+                presets: [
+                    { label: '(3.67, 33°, 35.8°)', vals: { r: 3.67, phi: 33.0, theta: 35.8 } },
+                    { label: '(4.5, 45°, 135°)', vals: { r: 4.5, phi: 45.0, theta: 135 } },
+                    { label: '(4.0, -30°, 60°)', vals: { r: 4.0, phi: -30.0, theta: 60 } }
+                ]
+            }
+        };
+
+        function switchSystem(sys) {
+            appState.activeSystem = sys;
+            const meta = SYSTEM_META[sys];
+
+            // Update Top Tabs styling
+            document.querySelectorAll('.sys-tab').forEach(btn => {
+                const isActive = btn.dataset.system === sys;
+                btn.className = isActive
+                    ? 'sys-tab px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-1.5 bg-slate-800 text-white shadow-sm border border-slate-700'
+                    : 'sys-tab px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-900/60';
+            });
+
+            // Update System Info Card
+            const badgeEl = document.getElementById('sys-badge');
+            badgeEl.textContent = meta.badge;
+            badgeEl.className = `inline-block text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-md border mb-1 ${meta.badgeClass}`;
+            document.getElementById('sys-title').textContent = meta.title;
+            const notEl = document.getElementById('sys-notation');
+            notEl.textContent = meta.notation;
+            notEl.className = `font-mono text-sm font-bold bg-slate-900 px-2.5 py-1 rounded-xl border border-slate-800 ${meta.notationClass}`;
+            document.getElementById('sys-desc').textContent = meta.desc;
+            document.getElementById('sys-domain').textContent = meta.domain;
+            document.getElementById('viewport-mode-badge').textContent = meta.viewportLabel;
+
+            // Show only relevant sliders & toggles
+            ['cartesian', 'polar', 'cylindrical', 'spherical'].forEach(key => {
+                document.getElementById(`sliders-${key}`).classList.toggle('hidden', key !== sys);
+                document.getElementById(`toggles-${key}`).classList.toggle('hidden', key !== sys);
+            });
+
+            // Populate Formulas Box
+            document.getElementById('active-formulas-box').innerHTML = meta.formulas
+                .map(line => `<div>${line}</div>`)
+                .join('');
+
+            // Populate Presets
+            const presetsBox = document.getElementById('presets-container');
+            presetsBox.innerHTML = '';
+            meta.presets.forEach(p => {
+                const btn = document.createElement('button');
+                btn.className = 'py-1.5 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition-colors truncate';
+                btn.textContent = p.label;
+                btn.addEventListener('click', () => {
+                    if (sys === 'cartesian') Object.assign(appState.cart, p.vals);
+                    if (sys === 'polar') Object.assign(appState.pol, p.vals);
+                    if (sys === 'cylindrical') Object.assign(appState.cyl, p.vals);
+                    if (sys === 'spherical') Object.assign(appState.sph, p.vals);
+                    syncSlidersFromState();
+                    rebuildDynamicGeometry();
+                    updateUI();
+                });
+                presetsBox.appendChild(btn);
+            });
+
+            // Smooth camera transition: top-down for 2D Polar, 3D perspective for 3D systems
+            if (sys === 'polar') {
+                tweenCamera(new THREE.Vector3(0, 11.5, 0.01), new THREE.Vector3(0, 0, 0));
+            } else {
+                tweenCamera(new THREE.Vector3(7.5, 6.2, 8.2), new THREE.Vector3(0, 0.6, 0));
+            }
+
+            syncSlidersFromState();
+            rebuildStaticGrid();
+            rebuildDynamicGeometry();
+            updateUI();
+        }
+
+        function syncSlidersFromState() {
+            document.getElementById('input-cart-x').value = appState.cart.x;
+            document.getElementById('input-cart-y').value = appState.cart.y;
+            document.getElementById('input-cart-z').value = appState.cart.z;
+
+            document.getElementById('input-pol-r').value = appState.pol.r;
+            document.getElementById('input-pol-theta').value = appState.pol.theta;
+
+            document.getElementById('input-cyl-r').value = appState.cyl.r;
+            document.getElementById('input-cyl-theta').value = appState.cyl.theta;
+            document.getElementById('input-cyl-z').value = appState.cyl.z;
+
+            document.getElementById('input-sph-r').value = appState.sph.r;
+            document.getElementById('input-sph-phi').value = appState.sph.phi;
+            document.getElementById('input-sph-theta').value = appState.sph.theta;
+        }
+
+        function updateUI() {
+            const data = getActivePointData();
+            const sys = appState.activeSystem;
+            const { x, y, z, rPlanar, thetaRad, thetaDeg, rSph, phiRad, phiDeg } = data;
+
+            // Update Slider Readouts
+            document.getElementById('readout-cart-x').textContent = appState.cart.x.toFixed(2);
+            document.getElementById('readout-cart-y').textContent = appState.cart.y.toFixed(2);
+            document.getElementById('readout-cart-z').textContent = appState.cart.z.toFixed(2);
+
+            document.getElementById('readout-pol-r').textContent = appState.pol.r.toFixed(2);
+            document.getElementById('readout-pol-theta').textContent = `${appState.pol.theta.toFixed(1)}° (${THREE.MathUtils.degToRad(appState.pol.theta).toFixed(2)} rad)`;
+
+            document.getElementById('readout-cyl-r').textContent = appState.cyl.r.toFixed(2);
+            document.getElementById('readout-cyl-theta').textContent = `${appState.cyl.theta.toFixed(1)}° (${THREE.MathUtils.degToRad(appState.cyl.theta).toFixed(2)} rad)`;
+            document.getElementById('readout-cyl-z').textContent = appState.cyl.z.toFixed(2);
+
+            document.getElementById('readout-sph-r').textContent = appState.sph.r.toFixed(2);
+            document.getElementById('readout-sph-phi').textContent = `${appState.sph.phi.toFixed(1)}° (${THREE.MathUtils.degToRad(appState.sph.phi).toFixed(2)} rad)`;
+            document.getElementById('readout-sph-theta').textContent = `${appState.sph.theta.toFixed(1)}° (${THREE.MathUtils.degToRad(appState.sph.theta).toFixed(2)} rad)`;
+
+            // Update Floating Point Label & Viewport Equation Card according to user's exact notation
+            const pMain = document.getElementById('label-P-main');
+            const pSub = document.getElementById('label-P-sub');
+            const vpSym = document.getElementById('vp-card-symbolic');
+            const vpForm = document.getElementById('vp-card-formulas');
+
+            if (sys === 'cartesian') {
+                pMain.textContent = `P(x, y, z) = (${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)})`;
+                pSub.textContent = '';
+                vpSym.textContent = `P(x, y, z) = (${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)})`;
+                vpForm.textContent = `x = ${x.toFixed(2)},   y = ${y.toFixed(2)},   z = ${z.toFixed(2)}`;
+            } else if (sys === 'polar') {
+                pMain.textContent = `P(r, θ) = (${rPlanar.toFixed(2)}, ${thetaDeg.toFixed(1)}°)`;
+                pSub.textContent = `x = r cos θ = ${x.toFixed(2)},  y = r sin θ = ${y.toFixed(2)}`;
+                vpSym.textContent = `P(r, θ) = (${rPlanar.toFixed(2)}, ${thetaDeg.toFixed(1)}°)`;
+                vpForm.textContent = `x = r cos θ = ${x.toFixed(2)},   y = r sin θ = ${y.toFixed(2)}`;
+            } else if (sys === 'cylindrical') {
+                pMain.textContent = `P(r, θ, z) = (${rPlanar.toFixed(2)}, ${thetaDeg.toFixed(1)}°, ${z.toFixed(2)})`;
+                pSub.textContent = `x = r cos θ = ${x.toFixed(2)},  y = r sin θ = ${y.toFixed(2)},  z = ${z.toFixed(2)}`;
+                vpSym.textContent = `P(r, θ, z) = (${rPlanar.toFixed(2)}, ${thetaDeg.toFixed(1)}°, ${z.toFixed(2)})`;
+                vpForm.textContent = `x = r cos θ = ${x.toFixed(2)},   y = r sin θ = ${y.toFixed(2)},   z = ${z.toFixed(2)}`;
+            } else if (sys === 'spherical') {
+                pMain.textContent = `P(r, φ, θ) = (${rSph.toFixed(2)}, ${phiDeg.toFixed(1)}°, ${thetaDeg.toFixed(1)}°)`;
+                pSub.textContent = `x = r cos φ cos θ = ${x.toFixed(2)},  y = r cos φ sin θ = ${y.toFixed(2)},  z = r sin φ = ${z.toFixed(2)}`;
+                vpSym.textContent = `P(r, φ, θ) = (${rSph.toFixed(2)}, ${phiDeg.toFixed(1)}°, ${thetaDeg.toFixed(1)}°)`;
+                vpForm.textContent = `x = r cos φ cos θ = ${x.toFixed(2)},   y = r cos φ sin θ = ${y.toFixed(2)},   z = r sin φ = ${z.toFixed(2)}`;
+            }
+
+            // Update Live Cross-System Conversion Readouts
+            document.getElementById('conv-cartesian').textContent = `(${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)})`;
+            document.getElementById('conv-polar').textContent = `(${rPlanar.toFixed(2)}, ${thetaDeg.toFixed(1)}°)`;
+            document.getElementById('conv-cylindrical').textContent = `(${rPlanar.toFixed(2)}, ${thetaDeg.toFixed(1)}°, ${z.toFixed(2)})`;
+            document.getElementById('conv-spherical').textContent = `(${rSph.toFixed(2)}, ${phiDeg.toFixed(1)}°, ${thetaDeg.toFixed(1)}°)`;
+        }
+
+        // =========================================================================
+        // 6. CAMERA TWEENING & EVENT LISTENERS
+        // =========================================================================
+        function tweenCamera(targetPos, targetLookAt) {
+            camTween = {
+                startPos: camera.position.clone(),
+                endPos: targetPos.clone(),
+                startTarget: controls.target.clone(),
+                endTarget: targetLookAt.clone(),
+                progress: 0
+            };
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Pulse point marker glow
+            pulsePhase += 0.045;
+            if (pointPGlow) {
+                const s = 1 + Math.sin(pulsePhase) * 0.18;
+                pointPGlow.scale.set(s, s, s);
+            }
+
+            // Optional angle sweep animation
+            if (appState.autoSweep) {
+                const sys = appState.activeSystem;
+                if (sys === 'polar') {
+                    appState.pol.theta = (appState.pol.theta + 0.45) % 360;
+                } else if (sys === 'cylindrical') {
+                    appState.cyl.theta = (appState.cyl.theta + 0.45) % 360;
+                } else if (sys === 'spherical') {
+                    appState.sph.theta = (appState.sph.theta + 0.45) % 360;
+                } else if (sys === 'cartesian') {
+                    const r = Math.hypot(appState.cart.x, appState.cart.y) || 2.5;
+                    const a = Math.atan2(appState.cart.y, appState.cart.x) + 0.008;
+                    appState.cart.x = Number((r * Math.cos(a)).toFixed(2));
+                    appState.cart.y = Number((r * Math.sin(a)).toFixed(2));
+                }
+                syncSlidersFromState();
+                rebuildDynamicGeometry();
+                updateUI();
+            }
+
+            // Smooth camera interpolation
+            if (camTween) {
+                camTween.progress = Math.min(1, camTween.progress + 0.055);
+                const ease = 1 - Math.pow(1 - camTween.progress, 3);
+                camera.position.lerpVectors(camTween.startPos, camTween.endPos, ease);
+                controls.target.lerpVectors(camTween.startTarget, camTween.endTarget, ease);
+                if (camTween.progress >= 1) camTween = null;
+            }
+
+            controls.update();
+            updateFloatingLabels();
+            renderer.render(scene, camera);
+        }
+
+        function bindEvents() {
+            // System Tab Navigation
+            document.querySelectorAll('.sys-tab').forEach(btn => {
+                btn.addEventListener('click', () => switchSystem(btn.dataset.system));
+            });
+
+            // Cartesian Sliders
+            document.getElementById('input-cart-x').addEventListener('input', e => {
+                appState.cart.x = parseFloat(e.target.value);
+                rebuildDynamicGeometry(); updateUI();
+            });
+            document.getElementById('input-cart-y').addEventListener('input', e => {
+                appState.cart.y = parseFloat(e.target.value);
+                rebuildDynamicGeometry(); updateUI();
+            });
+            document.getElementById('input-cart-z').addEventListener('input', e => {
+                appState.cart.z = parseFloat(e.target.value);
+                rebuildDynamicGeometry(); updateUI();
+            });
+
+            // Polar Sliders
+            document.getElementById('input-pol-r').addEventListener('input', e => {
+                appState.pol.r = parseFloat(e.target.value);
+                rebuildDynamicGeometry(); updateUI();
+            });
+            document.getElementById('input-pol-theta').addEventListener('input', e => {
+                appState.pol.theta = parseFloat(e.target.value);
+                rebuildDynamicGeometry(); updateUI();
+            });
+
+            // Cylindrical Sliders
+            document.getElementById('input-cyl-r').addEventListener('input', e => {
+                appState.cyl.r = parseFloat(e.target.value);
+                rebuildDynamicGeometry(); updateUI();
+            });
+            document.getElementById('input-cyl-theta').addEventListener('input', e => {
+                appState.cyl.theta = parseFloat(e.target.value);
+                rebuildDynamicGeometry(); updateUI();
+            });
+            document.getElementById('input-cyl-z').addEventListener('input', e => {
+                appState.cyl.z = parseFloat(e.target.value);
+                rebuildDynamicGeometry(); updateUI();
+            });
+
+            // Spherical Sliders
+            document.getElementById('input-sph-r').addEventListener('input', e => {
+                appState.sph.r = parseFloat(e.target.value);
+                rebuildDynamicGeometry(); updateUI();
+            });
+            document.getElementById('input-sph-phi').addEventListener('input', e => {
+                appState.sph.phi = parseFloat(e.target.value);
+                rebuildDynamicGeometry(); updateUI();
+            });
+            document.getElementById('input-sph-theta').addEventListener('input', e => {
+                appState.sph.theta = parseFloat(e.target.value);
+                rebuildDynamicGeometry(); updateUI();
+            });
+
+            // Surface & Helper Toggles
+            const toggleMap = {
+                'tog-cart-px': 'cartPlaneX',
+                'tog-cart-py': 'cartPlaneY',
+                'tog-cart-pz': 'cartPlaneZ',
+                'tog-cart-box': 'cartBox',
+                'tog-pol-circle': 'polCircle',
+                'tog-pol-ray': 'polRay',
+                'tog-pol-xy': 'polXY',
+                'tog-cyl-surf': 'cylSurf',
+                'tog-cyl-plane': 'cylPlane',
+                'tog-cyl-zplane': 'cylZPlane',
+                'tog-cyl-xy': 'cylXY',
+                'tog-sph-sphere': 'sphSphere',
+                'tog-sph-cone': 'sphCone',
+                'tog-sph-plane': 'sphPlane',
+                'tog-sph-proj': 'sphProj'
+            };
+            Object.entries(toggleMap).forEach(([elId, stateKey]) => {
+                document.getElementById(elId).addEventListener('change', e => {
+                    appState.toggles[stateKey] = e.target.checked;
+                    rebuildDynamicGeometry();
+                });
+            });
+
+            // Reset Point Button
+            document.getElementById('btn-preset-default').addEventListener('click', () => {
+                const sys = appState.activeSystem;
+                if (sys === 'cartesian') appState.cart = { x: 2.50, y: 1.80, z: 2.00 };
+                if (sys === 'polar') appState.pol = { r: 3.08, theta: 35.8 };
+                if (sys === 'cylindrical') appState.cyl = { r: 3.08, theta: 35.8, z: 2.00 };
+                if (sys === 'spherical') appState.sph = { r: 3.67, phi: 33.0, theta: 35.8 };
+                syncSlidersFromState();
+                rebuildDynamicGeometry();
+                updateUI();
+            });
+
+            // Reset Camera Angle
+            document.getElementById('btn-reset-view').addEventListener('click', () => {
+                if (appState.activeSystem === 'polar') {
+                    tweenCamera(new THREE.Vector3(0, 11.5, 0.01), new THREE.Vector3(0, 0, 0));
+                } else {
+                    tweenCamera(new THREE.Vector3(7.5, 6.2, 8.2), new THREE.Vector3(0, 0.6, 0));
+                }
+            });
+
+            // Sweep Animation Toggle
+            document.getElementById('btn-sweep-theta').addEventListener('click', () => {
+                appState.autoSweep = !appState.autoSweep;
+                const ind = document.getElementById('sweep-indicator');
+                ind.className = appState.autoSweep
+                    ? 'w-2 h-2 rounded-full bg-amber-400 animate-ping'
+                    : 'w-2 h-2 rounded-full bg-slate-500';
+            });
+
+            // Toggle Floating Labels
+            document.getElementById('btn-toggle-labels').addEventListener('click', e => {
+                appState.showLabels = !appState.showLabels;
+                e.currentTarget.querySelector('span').textContent = `Labels: ${appState.showLabels ? 'ON' : 'OFF'}`;
+                e.currentTarget.classList.toggle('text-emerald-300', appState.showLabels);
+                e.currentTarget.classList.toggle('text-slate-400', !appState.showLabels);
+            });
+
+            // Reference Sheet Modal
+            const modal = document.getElementById('ref-modal');
+            document.getElementById('btn-open-ref').addEventListener('click', () => {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            });
+            document.getElementById('btn-close-ref').addEventListener('click', () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            });
+            modal.addEventListener('click', e => {
+                if (e.target === modal) {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                }
+            });
+        }
+
+        window.onload = function () {
+            initThree();
+            bindEvents();
+            switchSystem('cylindrical');
+        };
+    </script>
+</body>
+</html>
